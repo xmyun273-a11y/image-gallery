@@ -720,9 +720,6 @@
     <button class="iconbtn" id="rbtn" title="刷新 (R)">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
     </button>
-    <button class="iconbtn" id="themebtn" title="切换明暗 (T)">
-      <svg id="themeicon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A8.5 8.5 0 1111.2 3a6.6 6.6 0 009.8 9.8z"/></svg>
-    </button>
     <button class="iconbtn" id="fbtn" title="筛选">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg>
     </button>
@@ -1100,12 +1097,6 @@
     document.documentElement.setAttribute('data-theme', theme);
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute('content', theme === 'light' ? '#f5f5f7' : '#000000');
-    var icon = $('themeicon');
-    if (icon) {
-      icon.innerHTML = theme === 'light'
-        ? '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/>'
-        : '<path d="M21 12.8A8.5 8.5 0 1111.2 3a6.6 6.6 0 009.8 9.8z"/>';
-    }
     if (persist) localStorage.setItem('ig.theme', theme);
     if (EMBEDDED) shell({ type: 'theme', value: theme });
   }
@@ -1117,10 +1108,6 @@
     }
     applyTheme(saved, false);
   })();
-  $('themebtn').addEventListener('click', function () {
-    var now = document.documentElement.getAttribute('data-theme');
-    applyTheme(now === 'light' ? 'dark' : 'light', true);
-  });
 
   /* 全部展开 / 全部收起：只要有任何一组开着，点它就是收起 */
   function anyOpen() { return Object.keys(S.expanded).length > 0; }
@@ -2089,7 +2076,6 @@
       if (e.key === 'Escape' && S.drawerOpen) { toggleDrawer(false); return; }
       if (e.key === 'Escape' && Object.keys(S.expanded).length) { S.expanded = Object.create(null); layout(); return; }
       if (e.key === '/' && document.activeElement !== $('q')) { e.preventDefault(); $('q').focus(); return; }
-      if (e.key === 't' || e.key === 'T') { $('themebtn').click(); return; }
       if ((e.key === 'r' || e.key === 'R') && document.activeElement !== $('q')) { e.preventDefault(); doRefresh(true); return; }
       return;
     }
