@@ -195,6 +195,10 @@ def load_settings(repo_dir=None, config_path=None, default_output=None, override
             explicit = True
         elif os.path.isfile(os.path.join(repo_dir, "config.json")):
             chosen = os.path.join(repo_dir, "config.json")
+        elif os.path.isfile(os.path.join(repo_dir, "data", "config.json")):
+            chosen = os.path.join(repo_dir, "data", "config.json")
+        elif os.path.isfile(os.path.join(user_dir(), "config.json")):
+            chosen = os.path.join(user_dir(), "config.json")
         else:
             chosen = os.path.join(_data_dir(repo_dir), "config.json")
 
@@ -272,7 +276,14 @@ def load_settings(repo_dir=None, config_path=None, default_output=None, override
     cfg["saved_dir"] = saved_dir
 
     state_dir = _s(cfg.get("state_dir"))
-    cfg["state_dir"] = os.path.abspath(os.path.expanduser(state_dir)) if state_dir else _data_dir(repo_dir)
+    if state_dir:
+        cfg["state_dir"] = os.path.abspath(os.path.expanduser(state_dir))
+    else:
+        cdir = os.path.dirname(chosen)
+        if os.path.basename(cdir) == "data" and os.path.basename(os.path.dirname(cdir)) == os.path.basename(repo_dir):
+            cfg["state_dir"] = cdir
+        else:
+            cfg["state_dir"] = _data_dir(repo_dir)
 
     mf = _s(cfg.get("marks_file"))
     cfg["marks_file"] = os.path.abspath(os.path.expanduser(mf)) if mf else ""
