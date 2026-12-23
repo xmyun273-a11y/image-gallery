@@ -203,8 +203,9 @@ python gallery_server.py --config "D:\my-config.json"
 
 ## 桌面窗口（`app/`）
 
-- `app\图片库.exe`：无边框窗口壳（.NET Framework 4.8 + WebView2），沿用定制图标
+- `app\图片库.exe`：无边框窗口壳（.NET Framework 4.8 + WebView2），沿用定制图标；已用 Amidor 自签名证书签名（公钥在 `app/Amidor-CodeSigning.cer`，本机已导入受信任根/发布者；其它电脑若 SmartScreen 提示未知发布者，可右键 exe → 属性 → 解除锁定，或改用另两种打开方式）
 - 自动定位仓库根的 `gallery_server.py`，自动找 Python（`IMAGE_GALLERY_PYTHON` → 便携 ComfyUI / venv 相邻目录 → PATH）
+- output 自动探测：`folder_paths` / 环境变量 / 相邻目录 / 固定磁盘浅层扫描 `*\ComfyUI\output`（如 `D:\krea\ComfyUI\output`）
 - 页面 -> 窗口消息：拖动 / 缩放 / 最小化 / 最大化 / 关闭 / 跟随主题 / 资源管理器定位
 - WebView2 数据目录：默认 `%LOCALAPPDATA%\ImageGallery\WebView2`，没权限时退回 `app\webview-data`
 - 重新编译（Windows 自带 .NET 4.8 编译器）：

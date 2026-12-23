@@ -139,7 +139,59 @@ def _data_dir(repo_dir=None):
     return td
 
 
-def detect_output_dir(repo_dir=None, default_output=None):
+_DETECT_CACHE = {}
+
+
+def _fixed_drives():
+    """Windows 固定磁盘根目录（跳过网络盘/光驱，避免卡顿）。"""
+    if os.name != "nt":
+        return []
+    out = []
+    try:
+        import ctypes
+        for c in "CDEFGHIJKLMNOPQRSTUVWXYZ":
+            root = c + ":\\"
+            try:
+                if ctypes.windll.kernel32.GetDriveTypeW(root) == 3 and os.path.isdir(root):
+                    out.append(root)
+            except OSError:
+                continue
+    except Exception:
+        return []
+    return out
+
+
+def _scan_common_drives():
+    """在固定磁盘浅层目录找 ComfyUI 的 output（如 D:\\krea\\ComfyUI\\output）。"""
+    skip = {
+        "windows", "program files", "program files (x86)", "programdata", "users",
+        "$recycle.bin", "system volume information", "perflogs", "msocache", "recovery",
+        "documents and settings", "config.msi", "intel", "amd", "nvidia", "drivers",
+        "tools", "node_modules", ".git",
+    }
+    for root in _fixed_drives():
+        for p in (os.path.join(root, "ComfyUI", "output"),
+                  os.path.join(root, "ComfyUI_windows_portable", "ComfyUI", "output")):
+            if os.path.isdir(p):
+                return os.path.abspath(p)
+        try:
+            names = os.listdir(root)
+        except OSError:
+            continue
+        for name in sorted(names, key=str.lower):
+            if name.startswith(".") or name.lower() in skip:
+                continue
+            top = os.path.join(root, name)
+            if not os.path.isdir(top):
+                continue
+            for cand in (os.path.join(top, "ComfyUI", "output"),
+                         os.path.join(top, "ComfyUI_windows_portable", "ComfyUI", "output")):
+                if os.path.isdir(cand):
+                    return os.path.abspath(cand)
+    return ""
+
+
+def _detect_output_dir_raw(repo_dir=None, default_output=None):
     """按可靠程度猜 ComfyUI 的 output 目录。"""
     if default_output and os.path.isdir(default_output):
         return os.path.abspath(default_output)
@@ -149,6 +201,15 @@ def detect_output_dir(repo_dir=None, default_output=None):
             p = os.path.abspath(os.path.expanduser(v))
             if os.path.isdir(p):
                 return p
+    for env in ("COMFYUI_ROOT", "COMFYUI_PATH"):
+        v = os.environ.get(env)
+        if v:
+            base = os.path.abspath(os.path.expanduser(v))
+            for p in (base if os.path.basename(base).lower() == "output" else "",
+                      os.path.join(base, "output"),
+                      os.path.join(base, "ComfyUI", "output")):
+                if p and os.path.isdir(p):
+                    return os.path.abspath(p)
     try:
         import folder_paths  # type: ignore
         p = folder_paths.get_output_directory()
@@ -171,7 +232,22 @@ def detect_output_dir(repo_dir=None, default_output=None):
     for c in cands:
         if c and os.path.isdir(c):
             return os.path.abspath(c)
+    found = _scan_common_drives()
+    if found:
+        return found
     return ""
+
+
+def detect_output_dir(repo_dir=None, default_output=None):
+    """检测 output 目录（5 秒短期缓存，避免每次请求都扫盘）。"""
+    key = (repo_dir or "", default_output or "")
+    now = time.time()
+    hit = _DETECT_CACHE.get(key)
+    if hit and now - hit[0] < 5.0:
+        return hit[1]
+    res = _detect_output_dir_raw(repo_dir, default_output)
+    _DETECT_CACHE[key] = (now, res)
+    return res
 
 
 def _norm_bool(v):
