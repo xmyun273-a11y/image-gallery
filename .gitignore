@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+config.json
+state.json
+trash/
+marks_export.json
+.DS_Store
+Thumbs.db
+app/*.WebView2/
+app/*.log
+app/webview-data/

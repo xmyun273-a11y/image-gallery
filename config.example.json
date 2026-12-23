@@ -1,0 +1,14 @@
+{
+  "title": "图片库",
+  "host": "127.0.0.1",
+  "port": 8199,
+  "theme": "",
+  "output_dir": "",
+  "saved_dir": "",
+  "save_mode": "favorites",
+  "state_dir": "",
+  "group_by": "filename",
+  "marks_file": "",
+  "engine_order": [],
+  "workflow_labels": {}
+}
