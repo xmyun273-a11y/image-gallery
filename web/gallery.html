@@ -40,8 +40,8 @@
     --glass-solid:linear-gradient(150deg, rgba(48,48,54,.74), rgba(20,20,24,.60) 55%, rgba(34,34,40,.68));
     --pill-solid:linear-gradient(180deg, rgba(70,70,78,.58), rgba(24,24,28,.40));
     --bar-bg:linear-gradient(135deg, rgba(72,72,82,.64), rgba(22,22,26,.46) 48%, rgba(46,46,54,.56));
-    --bar-btn:rgba(255,255,255,.14);
-    --bar-btn-hover:rgba(255,255,255,.24);
+    --bar-btn:rgba(255,255,255,.18);
+    --bar-btn-hover:rgba(255,255,255,.30);
     --glass-field:linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.06));
     --glass-hi:inset 0 1px 0 rgba(255,255,255,.30), inset 0 -1px 0 rgba(255,255,255,.05);
     --glass-outline:0 0 0 1px rgba(255,255,255,.04);
@@ -57,7 +57,7 @@
     --img-tone-hover:brightness(1);
     --img-bright:brightness(.88) saturate(.98);
     --img-bright-hover:brightness(.95) saturate(.99);
-    --bar-grad:linear-gradient(to top, rgba(0,0,0,.72), rgba(0,0,0,0));
+    --bar-grad:linear-gradient(to top, rgba(0,0,0,.80), rgba(0,0,0,.34) 58%, rgba(0,0,0,0));
     --float-shadow:0 10px 30px rgba(0,0,0,.45);
   }
   :root[data-theme="light"]{
@@ -83,8 +83,8 @@
     --glass-solid:linear-gradient(150deg, rgba(255,255,255,.92), rgba(255,255,255,.72) 55%, rgba(255,255,255,.84));
     --pill-solid:linear-gradient(180deg, rgba(255,255,255,.80), rgba(255,255,255,.48));
     --bar-bg:linear-gradient(135deg, rgba(255,255,255,.82), rgba(255,255,255,.52) 48%, rgba(255,255,255,.68));
-    --bar-btn:rgba(255,255,255,.48);
-    --bar-btn-hover:rgba(255,255,255,.76);
+    --bar-btn:rgba(255,255,255,.55);
+    --bar-btn-hover:rgba(255,255,255,.82);
     --glass-field:linear-gradient(180deg, rgba(255,255,255,.66), rgba(255,255,255,.40));
     --glass-hi:inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(0,0,0,.05);
     --glass-outline:0 0 0 1px rgba(0,0,0,.05);
@@ -100,7 +100,7 @@
     --img-tone-hover:brightness(1);
     --img-bright:brightness(1);
     --img-bright-hover:brightness(1);
-    --bar-grad:linear-gradient(to top, rgba(255,255,255,.9), rgba(255,255,255,0));
+    --bar-grad:linear-gradient(to top, rgba(255,255,255,.92), rgba(255,255,255,.55) 58%, rgba(255,255,255,0));
     --float-shadow:0 10px 28px rgba(0,0,0,.12);
   }
 
@@ -343,13 +343,10 @@
 
   /* 悬停玻璃操作条 */
   .bar{
-    position:absolute; left:8px; right:8px; bottom:8px; z-index:4;
-    display:flex; align-items:center; gap:7px; padding:5px 5px 5px 11px;
-    border-radius:17px; background:var(--bar-bg);
-    -webkit-backdrop-filter:blur(32px) saturate(1.8) brightness(1.08); backdrop-filter:blur(32px) saturate(1.8) brightness(1.08);
-    border:1px solid var(--glass-border);
-    box-shadow:var(--glass-hi), var(--glass-outline), 0 10px 30px rgba(0,0,0,.24);
-    opacity:0; transform:translateY(8px) scale(.985);
+    position:absolute; left:0; right:0; bottom:0; z-index:4;
+    display:flex; align-items:center; gap:7px; padding:28px 10px 9px;
+    background:var(--bar-grad);
+    opacity:0; transform:translateY(6px);
     transition:opacity .2s var(--ease-out), transform .28s var(--ease-out);
     pointer-events:none;
   }
@@ -371,6 +368,7 @@
     overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer;
   }
   .nm:hover{text-decoration:underline; text-underline-offset:2px}
+  :root[data-theme="dark"] .bar .nm, :root[data-theme="dark"] .bar .eng{text-shadow:0 1px 2px rgba(0,0,0,.55)}
   .acts{flex:0 0 auto; display:flex; gap:4px; align-items:center}
   .act{
     flex:0 0 auto; width:30px; height:30px; display:grid; place-items:center; padding:0;
@@ -689,7 +687,7 @@
     .toast{bottom:calc(20px + env(safe-area-inset-bottom,0px))}
   }
   @media (pointer: coarse), (hover: none){
-    .card:not(.deck) .bar{opacity:1; transform:none; pointer-events:auto; left:6px; right:6px; bottom:6px; padding:5px 5px 5px 10px; border-radius:14px}
+    .card:not(.deck) .bar{opacity:1; transform:none; pointer-events:auto}
     .card:not(.deck) .savepill{display:none}
     .card:not(.deck) .markpill{top:8px; left:8px}
     .act{width:32px; height:32px}
