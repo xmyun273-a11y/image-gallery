@@ -11,6 +11,20 @@
 
 ---
 
+## 界面预览
+
+截图使用演示数据；实际界面颜色来自你的图片本身。
+
+**亮色**
+
+![亮色界面](docs/screenshots/gallery-light.jpg)
+
+**暗色**
+
+![暗色界面](docs/screenshots/gallery-dark.jpg)
+
+---
+
 ## 三种打开方式
 
 ### 方式 A：Windows 桌面窗口（推荐，双击即用）
@@ -90,6 +104,15 @@ python gallery_server.py --config "D:\my-config.json"
 - **双主题**（暗/亮）、触屏适配、手机下载（`host` 改 `0.0.0.0` 后）
 - **删除**：Windows 进系统回收站；macOS/Linux 移到 `state_dir/trash/`
 
+### 界面与动效
+
+- **照片优先的瀑布网格**：默认瀑布视图（也可切堆叠 / 拼图）；卡片 16px 圆角、窄间距；悬停时底部浮出透明渐变操作条（SVG 线性图标）
+- **悬浮渐变玻璃顶栏**：54px 高、16px 圆角（与卡片同级曲率）；多层渐变 + `backdrop-filter` 模糊/增饱和 + 内侧高光 + 细描边；暗色纯黑、亮色 `#f5f5f7`，叠加极淡蓝/粉 ambient 光晕
+- **抽屉与灯箱**：筛选抽屉弹簧滑入、桌面端网格顺势让位；灯箱滚轮缩放 / 拖动平移 / 切图保留缩放；毛玻璃操作条贴底
+- **骨架屏与细节**：缩略图 shimmer 骨架 + 图片淡入；错误标记红色胶囊；iOS 风格确认弹窗
+- **页面切换（View Transitions）**：图库 ↔ 设置页走浏览器原生跨文档过渡 —— 两页顶栏共享 `view-transition-name: topbar` 做位置 morph，旧页轻微缩淡出、新页放大淡入（`--ease-out` 曲线）；点击后立即跳转，不再等待手动延迟
+- **可访问性**：`prefers-reduced-motion: reduce` 时全局降级/禁用过渡；不支持 View Transitions 的旧浏览器自动退回淡入滑入；表单与按钮保留 `focus-visible` 描边
+
 ### 收藏保存模式
 
 | 模式 | 行为 | 适合 |
@@ -130,9 +153,12 @@ python gallery_server.py --config "D:\my-config.json"
 1. `--config` 参数（独立服务）
 2. 环境变量 `IMAGE_GALLERY_CONFIG`
 3. 仓库根目录 `config.json`（可把 `config.example.json` 复制改名）
-4. 用户配置目录：Windows `%APPDATA%\image-gallery\config.json`、macOS `~/Library/Application Support/image-gallery/config.json`、Linux `~/.config/image-gallery/config.json`
+4. 仓库内 `data/config.json`（桌面 exe 写不了用户目录时自动回退到这里）
+5. 用户配置目录：Windows `%APPDATA%\image-gallery\config.json`、macOS `~/Library/Application Support/image-gallery/config.json`、Linux `~/.config/image-gallery/config.json`
 
-都找不到时会自动在上面的用户目录生成默认配置，并把探测到的 output 目录填进去；设置页的修改也会写回这里。
+都找不到时会生成默认配置（并把自动探测到的 output 目录填进去）：优先写用户配置目录；若该目录不可写（如受限环境、便携盘），自动回退写到仓库内 `data/config.json`。设置页的修改也会写回当前生效的配置文件。
+
+`state_dir` 留空时默认用用户配置目录；同样会在不可写时回退到仓库内 `data/`（`state.json`、`trash/` 都放在那里）。
 
 | 字段 | 默认 | 说明 |
 |---|---|---|
@@ -143,7 +169,7 @@ python gallery_server.py --config "D:\my-config.json"
 | `output_dir` | `""` | 图片库显示的文件夹（ComfyUI output）；留空自动探测；设置页可改 |
 | `saved_dir` | `""` | 收藏保存地址；`copy/move` 必填；设置页可改，可触发迁移 |
 | `save_mode` | `"favorites"` | `favorites` / `copy` / `move`；首次选择地址后自动设为 `copy` |
-| `state_dir` | `""` | 留空 = 用户配置目录；`state.json` 与 `trash/` 放这里 |
+| `state_dir` | `""` | 留空 = 用户配置目录（不可写时回退仓库 `data/`）；`state.json` 与 `trash/` 放这里 |
 | `group_by` | `"filename"` | `filename` 按文件名约定 / `metadata` 按 PNG 内嵌 prompt |
 | `marks_file` | `""` | 可选：把错误标记额外导出成 JSON，给外部工具 / agent 读 |
 | `engine_order` | `[]` | 卡片/对比排序优先级，如 `["L0", "L10", "L1"]` |
@@ -250,6 +276,7 @@ image-gallery/
 ├─ web/settings.html     设置页
 ├─ app/                  桌面窗口 exe + DLL + icon.ico + GalleryApp.cs
 ├─ assets/               定制图标（png / ico）
+├─ docs/screenshots/     README 界面截图
 ├─ config.example.json   配置示例
 ├─ LICENSE               MIT
 └─ README.md
