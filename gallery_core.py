@@ -16,6 +16,7 @@ import re
 import shutil
 import struct
 import sys
+import tempfile
 import threading
 import time
 import zlib
@@ -97,6 +98,47 @@ def _write_json_atomic(path, obj):
     os.replace(tmp, path)
 
 
+_WRITABLE_CACHE = {}
+
+
+def _dir_writable(path):
+    """目录能否建文件（某些受限环境里 AppData 不可写，需要兜底）。"""
+    if not path:
+        return False
+    key = os.path.abspath(path)
+    if key in _WRITABLE_CACHE:
+        return _WRITABLE_CACHE[key]
+    ok = False
+    try:
+        os.makedirs(key, exist_ok=True)
+        probe = os.path.join(key, ".write-test-%d-%d" % (os.getpid(), threading.get_ident()))
+        with open(probe, "w", encoding="utf-8") as fh:
+            fh.write("ok")
+        try:
+            os.remove(probe)
+        except OSError:
+            pass
+        ok = True
+    except OSError:
+        ok = False
+    _WRITABLE_CACHE[key] = ok
+    return ok
+
+
+def _data_dir(repo_dir=None):
+    """可写的默认数据目录：用户配置目录优先，不可写时退到 <仓库>/data 或临时目录。"""
+    ud = user_dir()
+    if _dir_writable(ud):
+        return ud
+    if repo_dir:
+        rd = os.path.join(repo_dir, "data")
+        if _dir_writable(rd):
+            return rd
+    td = os.path.join(tempfile.gettempdir(), APP_NAME)
+    _dir_writable(td)
+    return td
+
+
 def detect_output_dir(repo_dir=None, default_output=None):
     """按可靠程度猜 ComfyUI 的 output 目录。"""
     if default_output and os.path.isdir(default_output):
@@ -141,17 +183,20 @@ def load_settings(repo_dir=None, config_path=None, default_output=None, override
     repo_dir = os.path.abspath(repo_dir) if repo_dir else os.path.dirname(os.path.abspath(__file__))
     overrides = overrides or {}
 
-    chosen, found = "", ""
+    chosen = ""
+    explicit = False
     if config_path:
         chosen = os.path.abspath(os.path.expanduser(config_path))
+        explicit = True
     else:
         env = os.environ.get("IMAGE_GALLERY_CONFIG")
         if env:
             chosen = os.path.abspath(os.path.expanduser(env))
+            explicit = True
         elif os.path.isfile(os.path.join(repo_dir, "config.json")):
             chosen = os.path.join(repo_dir, "config.json")
         else:
-            chosen = os.path.join(user_dir(), "config.json")
+            chosen = os.path.join(_data_dir(repo_dir), "config.json")
 
     created = False
     raw = {}
@@ -169,7 +214,16 @@ def load_settings(repo_dir=None, config_path=None, default_output=None, override
             _write_json_atomic(chosen, raw)
             created = True
         except OSError:
-            pass  # 配置目录不可写也能用默认值继续跑
+            if not explicit:
+                alt = os.path.join(_data_dir(repo_dir), "config.json")
+                if os.path.abspath(alt) != os.path.abspath(chosen):
+                    try:
+                        chosen = alt
+                        _write_json_atomic(chosen, raw)
+                        created = True
+                    except OSError:
+                        pass
+            # 实在写不了也先用默认值继续跑
 
     cfg = dict(DEFAULTS)
     for k in DEFAULTS:
@@ -218,7 +272,7 @@ def load_settings(repo_dir=None, config_path=None, default_output=None, override
     cfg["saved_dir"] = saved_dir
 
     state_dir = _s(cfg.get("state_dir"))
-    cfg["state_dir"] = os.path.abspath(os.path.expanduser(state_dir)) if state_dir else user_dir()
+    cfg["state_dir"] = os.path.abspath(os.path.expanduser(state_dir)) if state_dir else _data_dir(repo_dir)
 
     mf = _s(cfg.get("marks_file"))
     cfg["marks_file"] = os.path.abspath(os.path.expanduser(mf)) if mf else ""
@@ -251,12 +305,16 @@ def load_settings(repo_dir=None, config_path=None, default_output=None, override
 
 
 def client_config(settings):
+    out = settings.get("output_dir") or ""
+    detected = detect_output_dir(settings.get("repo_dir"), settings.get("default_output") or None)
     return {
         "title": settings["title"],
         "save_mode": settings["save_mode"],
         "group_by": settings["group_by"],
         "theme": settings.get("theme") or "",
         "setup_done": bool(settings.get("setup_done")),
+        "output_ready": bool(out and os.path.isdir(out)),
+        "detected_output_dir": detected,
         "engine_order": settings["engine_order"],
         "workflow_labels": settings["workflow_labels"],
     }
@@ -1064,14 +1122,25 @@ def save_settings(settings, data):
 
 
 def setup_first_run(settings, data):
-    """首次打开弹窗：选收藏保存地址（copy 模式）或跳过（favorites 模式）。"""
+    """首次打开弹窗：可同时设置图片库路径 + 选收藏保存地址（copy）或跳过（favorites）。"""
+    updates = {}
+    out_raw = data.get("output_dir")
+    if out_raw is not None and str(out_raw).strip():
+        out_path = os.path.abspath(os.path.expanduser(str(out_raw).strip()))
+        if not os.path.isdir(out_path):
+            raise GalleryError("图片库路径不存在：%s" % out_path)
+        updates["output_dir"] = out_path
     if data.get("skip"):
-        fresh = update_config(settings, {"save_mode": "favorites", "setup_done": True})
+        updates.update({"save_mode": "favorites", "setup_done": True})
+        fresh = update_config(settings, updates)
         return {"ok": True, "skipped": True, "settings": settings_info(fresh)}
     saved_dir = str(data.get("saved_dir") or "").strip()
     if not saved_dir:
         raise GalleryError("请先选择一个收藏保存地址。")
-    res = save_settings(settings, {"saved_dir": saved_dir, "save_mode": "copy"})
+    payload = {"saved_dir": saved_dir, "save_mode": "copy"}
+    if "output_dir" in updates:
+        payload["output_dir"] = updates["output_dir"]
+    res = save_settings(settings, payload)
     return {"ok": True, "skipped": False, "need_migrate": False, "settings": res["settings"]}
 
 

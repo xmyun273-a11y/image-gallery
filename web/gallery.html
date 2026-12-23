@@ -551,7 +551,34 @@
   }
   .path-row input:focus{border-color:var(--accent)}
   .path-row .mbtn{height:34px; padding:0 12px; flex:0 0 auto}
-  .setup-modal .modal-body{margin-bottom:14px}
+  /* ============ 首次设置弹窗 ============ */
+  #setupModal .modal-box{width:min(520px,calc(100vw - 36px)); padding:24px 24px 18px}
+  .setup-modal .modal-ico{background:rgba(91,140,255,.14); color:var(--accent)}
+  .setup-modal .modal-body{margin:0 0 16px; font-size:13px; line-height:1.65; color:var(--t2)}
+  .setup-block{margin:0 0 14px}
+  .setup-label{display:block; margin:0 0 6px; font-size:12px; color:var(--t2); font-weight:600}
+  .setup-block .path-row{margin:0}
+  .setup-block .path-row input{height:36px; padding:0 12px; font-size:13px}
+  .setup-hint{font-size:11.5px; color:var(--t3); margin-top:6px; word-break:break-all; line-height:1.5}
+  .setup-foot{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:18px}
+  .setup-skip{
+    border:0; background:transparent; color:var(--t3); cursor:pointer; padding:6px 0;
+    font-size:12px; text-align:left; transition:color .15s ease;
+  }
+  .setup-skip:hover{color:var(--t2); text-decoration:underline}
+  .setup-ok{
+    height:36px; padding:0 20px; border-radius:10px; border:0; cursor:pointer;
+    background:var(--accent); color:#fff; font-size:13px; font-weight:600; flex:0 0 auto;
+    transition:filter .15s ease, transform .1s ease;
+  }
+  .setup-ok:hover{filter:brightness(1.08)}
+  .setup-ok:active{transform:scale(.97)}
+  .state-actions{position:absolute; left:0; right:0; top:calc(50% + 56px); display:flex; justify-content:center}
+  .state-go{
+    display:inline-flex; align-items:center; height:34px; padding:0 18px; border-radius:999px;
+    background:var(--chip-on-bg); color:var(--chip-on-fg); font-size:12.5px; text-decoration:none;
+  }
+  .state-go:hover{opacity:.88}
   .folder-modal .path-row{margin:0 0 10px 0}
   .fm-drives{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px}
   .fm-drives button{
@@ -793,16 +820,27 @@
       <span class="modal-ico">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 012-2h5l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg>
       </span>
-      <h3 id="stTitle">先选一个收藏保存地址</h3>
+      <h3 id="stTitle">首次使用 · 先选两个文件夹</h3>
     </div>
-    <p class="modal-body">点「收藏」时会把图片复制到这个文件夹（方便单独整理/备份）。<br>以后可以在右上角「设置」里随时修改。</p>
-    <div class="path-row">
-      <input id="setupPath" type="text" placeholder="选择文件夹，或直接输入路径" autocomplete="off" spellcheck="false">
-      <button class="mbtn ghost" id="setupBrowse">选择文件夹…</button>
+    <p class="modal-body">选好路径就可以开始看了；以后都能在右上角「设置」里随时修改。</p>
+    <div class="setup-block" id="setupOutBlock">
+      <label class="setup-label" for="setupOut">图片库路径（ComfyUI 的 output 文件夹）</label>
+      <div class="path-row">
+        <input id="setupOut" type="text" placeholder="选择或输入 output 文件夹" autocomplete="off" spellcheck="false">
+        <button class="mbtn ghost" id="setupOutBrowse" type="button">选择文件夹…</button>
+      </div>
+      <div class="setup-hint" id="setupOutHint"></div>
     </div>
-    <div class="modal-actions">
-      <button class="mbtn ghost" id="setupSkip" title="不复制文件，只记录收藏状态">暂不设置（仅收藏标记）</button>
-      <button class="mbtn danger" id="setupOk">用这个地址</button>
+    <div class="setup-block">
+      <label class="setup-label" for="setupPath">收藏保存地址（点「收藏」时图片会复制到这里）</label>
+      <div class="path-row">
+        <input id="setupPath" type="text" placeholder="选择或输入一个收藏文件夹" autocomplete="off" spellcheck="false">
+        <button class="mbtn ghost" id="setupBrowse" type="button">选择文件夹…</button>
+      </div>
+    </div>
+    <div class="setup-foot">
+      <button class="setup-skip" id="setupSkip" type="button" title="不复制文件，只记录收藏状态">暂不设置收藏（仅收藏标记）</button>
+      <button class="setup-ok" id="setupOk" type="button">开始使用</button>
     </div>
   </div>
 </div>
@@ -946,7 +984,7 @@
     time: localStorage.getItem('ig.time') || 'all',     /* all | today | 6h | 1h */
     tier: 'all', save: 'all', q: '',
     viewer: -1, vTier: '', total: 0,
-    sig: '', namesSig: '', marks: [],
+    sig: '', namesSig: '', marks: [], error: null,
     drawerOpen: false,
     expanded: Object.create(null)   /* 堆叠模式里已展开的组 */
   };
@@ -1403,6 +1441,7 @@
   function bindHover(el) { el.__hoverSpring = null; }
 
   function layout(kind) {
+    if (S.error) return;
     setMotion(kind || 'open');
     layoutGen++;
     var themes = sortThemes(filtered());
@@ -2232,15 +2271,26 @@
     }
   }, true);
 
-  /* ---- 首次打开：先选一个收藏保存地址 ---- */
+  /* ---- 首次打开：选图片库路径（没探测到时）+ 收藏保存地址 ---- */
   var stEl = $('setupModal'), stPath = $('setupPath'), stBrowse = $('setupBrowse'),
-      stSkip = $('setupSkip'), stOk = $('setupOk');
+      stSkip = $('setupSkip'), stOk = $('setupOk'),
+      stOutBlock = $('setupOutBlock'), stOut = $('setupOut'),
+      stOutBrowse = $('setupOutBrowse'), stOutHint = $('setupOutHint');
   var setupOpen = false;
   function openSetupDialog() {
     if (setupOpen) return;
     setupOpen = true;
+    var needOut = !CFG.output_ready;
+    $('stTitle').textContent = needOut ? '首次使用 · 先选两个文件夹' : '先选一个收藏保存地址';
+    stOutBlock.style.display = needOut ? '' : 'none';
+    if (needOut) {
+      if (!stOut.value && CFG.detected_output_dir) stOut.value = CFG.detected_output_dir;
+      stOutHint.textContent = CFG.detected_output_dir
+        ? ('自动探测到：' + CFG.detected_output_dir + '（可以直接用，或换一个）')
+        : '没探测到 ComfyUI 的 output 文件夹，请选择它（一般在 ComfyUI\\output）。';
+    }
     stEl.classList.add('on');
-    setTimeout(function () { stPath.focus(); }, 40);
+    setTimeout(function () { (needOut ? stOut : stPath).focus(); }, 40);
   }
   function closeSetupDialog() {
     stEl.classList.remove('on');
@@ -2249,29 +2299,37 @@
   stBrowse.addEventListener('click', function () {
     openFolderPicker(stPath.value.trim(), function (p) { stPath.value = p; });
   });
+  stOutBrowse.addEventListener('click', function () {
+    openFolderPicker(stOut.value.trim(), function (p) { stOut.value = p; });
+  });
+  stOut.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); stPath.focus(); }
+  });
   stPath.addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); stOk.click(); }
   });
-  stOk.addEventListener('click', function () {
-    var p = stPath.value.trim();
-    if (!p) { toast('请先选择或输入文件夹路径'); stPath.focus(); return; }
-    post('/image-gallery/setup', { saved_dir: p }).then(function (j) {
+  function submitSetup(skip) {
+    var body = { skip: !!skip };
+    if (!CFG.output_ready) {
+      var op = stOut.value.trim();
+      if (!op) { toast('请先选择图片库路径（ComfyUI 的 output 文件夹）'); stOut.focus(); return; }
+      body.output_dir = op;
+    }
+    if (!skip) {
+      var p = stPath.value.trim();
+      if (!p) { toast('请先选择收藏保存地址'); stPath.focus(); return; }
+      body.saved_dir = p;
+    }
+    post('/image-gallery/setup', body).then(function (j) {
       if (j && j.ok) {
-        toast('收藏保存地址已设为：' + p);
+        toast(skip ? '已设为仅收藏标记（不复制文件）' : '收藏保存地址已设为：' + stPath.value.trim());
         closeSetupDialog();
         loadConfig().then(function () { load(true); });
       } else toast('设置失败：' + ((j && j.error) || '未知错误'));
     }).catch(function () { toast('连不上服务'); });
-  });
-  stSkip.addEventListener('click', function () {
-    post('/image-gallery/setup', { skip: true }).then(function (j) {
-      if (j && j.ok) {
-        toast('已设为仅收藏标记（不复制文件）');
-        closeSetupDialog();
-        loadConfig().then(function () { load(true); });
-      } else toast('设置失败：' + ((j && j.error) || '未知错误'));
-    }).catch(function () { toast('连不上服务'); });
-  });
+  }
+  stOk.addEventListener('click', function () { submitSetup(false); });
+  stSkip.addEventListener('click', function () { submitSetup(true); });
 
   /* 存到手机：走浏览器下载；服务端 /view?...&download=1 会加 Content-Disposition */
   function savePhone(f) {
@@ -2698,17 +2756,34 @@
         : '左下角胶囊显示<b>已收藏</b>或未收藏；当前只记收藏状态，不复制文件。'));
   }
 
+  function showErrorState(title, sub) {
+    S.error = { title: title, sub: sub };
+    $('count').textContent = '不可用';
+    clearCards();
+    stage.style.height = Math.max(320, main.clientHeight) + 'px';
+    stage.innerHTML = stateHtml(title, sub, '');
+    var box = stage.querySelector('.state');
+    if (box) {
+      var wrap = document.createElement('div');
+      wrap.className = 'state-actions';
+      var a = document.createElement('a');
+      a.className = 'state-go';
+      a.href = '/image-gallery/settings';
+      a.textContent = '去设置里选择路径';
+      wrap.appendChild(a);
+      box.appendChild(wrap);
+    }
+  }
+
   function load(force) {
     fetch('/image-gallery/list?limit=' + LIMIT, { cache:'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (j && j.ok === false) {
-          $('count').textContent = '不可用';
-          clearCards();
-          stage.innerHTML = stateHtml('图片库还不能用', (j.error || '请检查图片库路径设置。') + '；点右上角「设置」可以修改路径。', '');
-          stageH.to(0);
+          showErrorState('图片库还不能用', (j.error || '请检查图片库路径设置。'));
           return;
         }
+        S.error = null;
         var files = j.files || [];
         var marks = j.marks || [];
         var sig = sigOf(files) + '§' + marksOf(marks);
@@ -2741,16 +2816,17 @@
         }
       })
       .catch(function () {
-        $('count').textContent = '未连接';
-        clearCards();
-        stage.innerHTML = stateHtml('连不上图片库服务', '后端没在运行，或图片库路径没配好；点右上角「设置」可以检查。', '');
+        showErrorState('连不上图片库服务', '后端没在运行，或图片库路径没配好；点右上角「设置」可以检查。');
       });
   }
 
   var rt = 0;
   window.addEventListener('resize', function () {
     clearTimeout(rt);
-    rt = setTimeout(layout, 140);
+    rt = setTimeout(function () {
+      if (S.error) { stage.style.height = Math.max(320, main.clientHeight) + 'px'; return; }
+      layout();
+    }, 140);
   });
 
   $('setbtn').addEventListener('click', function () { location.href = '/image-gallery/settings'; });

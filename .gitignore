@@ -9,3 +9,4 @@ Thumbs.db
 app/*.WebView2/
 app/*.log
 app/webview-data/
+data/
