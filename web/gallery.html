@@ -132,10 +132,27 @@
   button{font:inherit; color:inherit}
   button:focus-visible, a:focus-visible, input:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
   #app{height:100%; display:flex; flex-direction:column; position:relative; overflow:hidden}
-  @keyframes pageIn{from{opacity:0; transform:translateX(-10px)} to{opacity:1; transform:none}}
-  #app{animation:pageIn .26s var(--ease-out) both}
-  body.leaving #app{opacity:0; transform:translateX(-14px); animation:none;
-    transition:opacity .18s var(--ease-out), transform .22s cubic-bezier(.4,0,1,1)}
+  /* 跨文档 View Transition：图库 <-> 设置 丝滑推入 */
+  @view-transition{navigation:auto}
+  header{view-transition-name:topbar}
+  ::view-transition-group(topbar){animation-duration:.36s; animation-timing-function:var(--ease-out)}
+  ::view-transition-old(topbar), ::view-transition-new(topbar){animation-duration:.18s; animation-timing-function:var(--ease-out)}
+  ::view-transition-old(root){animation:vtOut .2s cubic-bezier(.4,0,1,1) both}
+  ::view-transition-new(root){animation:vtIn .34s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes vtOut{to{opacity:0; transform:scale(.993)}}
+  @keyframes vtIn{from{opacity:0; transform:scale(1.007)}}
+  @media (prefers-reduced-motion: reduce){
+    ::view-transition-old(root), ::view-transition-new(root),
+    ::view-transition-old(topbar), ::view-transition-new(topbar),
+    ::view-transition-group(topbar){animation:none!important}
+  }
+  /* 老浏览器兜底：页面自身的进出淡入淡出 */
+  @supports not (view-transition-name: root){
+    @keyframes pageIn{from{opacity:0; transform:translateX(-10px)} to{opacity:1; transform:none}}
+    #app{animation:pageIn .26s var(--ease-out) both}
+    body.leaving #app{opacity:0; transform:translateX(-14px); animation:none;
+      transition:opacity .18s var(--ease-out), transform .22s cubic-bezier(.4,0,1,1)}
+  }
 
   /* ============ 顶栏：悬浮玻璃胶囊 ============ */
   header{
@@ -2894,12 +2911,14 @@
   });
 
   var pageLeaving = false;
+  var supportsVT = typeof document.startViewTransition === 'function' &&
+    !!(window.CSS && CSS.supports && CSS.supports('view-transition-name: root'));
   $('setbtn').addEventListener('click', function (e) {
     if (pageLeaving) return;
     if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1)) return;
     pageLeaving = true;
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) { location.href = '/image-gallery/settings'; return; }
+    if (reduce || supportsVT) { location.href = '/image-gallery/settings'; return; }
     document.body.classList.add('leaving');
     setTimeout(function () { location.href = '/image-gallery/settings'; }, 190);
   });

@@ -105,12 +105,28 @@
   .head-title{font-size:15.5px; font-weight:650; letter-spacing:-.02em; margin-left:2px}
   .grow{flex:1}
   .main{max-width:680px; margin:0 auto; padding:16px 16px 72px; display:flex; flex-direction:column; gap:22px}
-  @keyframes navIn{from{opacity:0; transform:translateY(-6px)} to{opacity:1; transform:none}}
-  @keyframes settingsIn{from{opacity:0; transform:translateX(18px)} to{opacity:1; transform:none}}
-  header{animation:navIn .26s var(--ease-out) both}
-  .main{animation:settingsIn .34s var(--ease-out) both}
-  body.leaving header{opacity:0; transform:translateY(-6px); transition:opacity .16s ease, transform .18s ease; animation:none}
-  body.leaving .main{opacity:0; transform:translateX(18px); transition:opacity .16s ease, transform .2s cubic-bezier(.4,0,1,1); animation:none}
+  /* 跨文档 View Transition：与图库共用 topbar .shared 元素 */
+  @view-transition{navigation:auto}
+  header{view-transition-name:topbar}
+  ::view-transition-group(topbar){animation-duration:.36s; animation-timing-function:var(--ease-out)}
+  ::view-transition-old(topbar), ::view-transition-new(topbar){animation-duration:.18s; animation-timing-function:var(--ease-out)}
+  ::view-transition-old(root){animation:vtOut .2s cubic-bezier(.4,0,1,1) both}
+  ::view-transition-new(root){animation:vtIn .34s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes vtOut{to{opacity:0; transform:scale(.993)}}
+  @keyframes vtIn{from{opacity:0; transform:scale(1.007)}}
+  @media (prefers-reduced-motion: reduce){
+    ::view-transition-old(root), ::view-transition-new(root),
+    ::view-transition-old(topbar), ::view-transition-new(topbar),
+    ::view-transition-group(topbar){animation:none!important}
+  }
+  @supports not (view-transition-name: root){
+    @keyframes navIn{from{opacity:0; transform:translateY(-6px)} to{opacity:1; transform:none}}
+    @keyframes settingsIn{from{opacity:0; transform:translateX(18px)} to{opacity:1; transform:none}}
+    header{animation:navIn .26s var(--ease-out) both}
+    .main{animation:settingsIn .34s var(--ease-out) both}
+    body.leaving header{opacity:0; transform:translateY(-6px); transition:opacity .16s ease, transform .18s ease; animation:none}
+    body.leaving .main{opacity:0; transform:translateX(18px); transition:opacity .16s ease, transform .2s cubic-bezier(.4,0,1,1); animation:none}
+  }
   .group{display:flex; flex-direction:column; gap:8px}
   .group-label{font-size:12px; font-weight:600; color:var(--t3); letter-spacing:.04em; margin:0 6px}
   .card{
@@ -726,11 +742,13 @@
   });
 
   var backLink = document.querySelector('a.back');
+  var supportsVT = typeof document.startViewTransition === 'function' &&
+    !!(window.CSS && CSS.supports && CSS.supports('view-transition-name: root'));
   if (backLink) backLink.addEventListener('click', function (e) {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
     e.preventDefault();
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) { location.href = '/image-gallery'; return; }
+    if (reduce || supportsVT) { location.href = '/image-gallery'; return; }
     document.body.classList.add('leaving');
     setTimeout(function () { location.href = '/image-gallery'; }, 170);
   });
